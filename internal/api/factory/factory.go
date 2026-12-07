@@ -38,7 +38,7 @@ func buildClient(a api.Auth) *resty.Client {
 		r.SetHeader("X-API-Key", *key)
 	}
 
-	return r
+	return hideSecrets(r)
 }
 
 func GetDomainManagement(a api.Auth) api.DomainManagement {
