@@ -2,7 +2,7 @@
 
 module github.com/plesk/pleskapp/plesk
 
-go 1.26.0
+go 1.27.0
 
 require (
 	github.com/go-resty/resty/v2 v2.17.2

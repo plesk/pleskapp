@@ -47,7 +47,7 @@ environment variable. To test it one can use the following command:
 plesk version
 ```
 
-Alternative way if you have Go 1.26+ installed:
+Alternative way if you have Go 1.27+ installed:
 
 ```
 go install github.com/plesk/pleskapp/plesk
