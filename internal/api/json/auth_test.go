@@ -13,33 +13,35 @@ import (
 )
 
 const (
-	secretKeyPath = "/api/v2/cli/secret_key/call"
-	adminPath     = "/api/v2/cli/admin/call"
+	keysPath  = "/api/v2/auth/keys"
+	adminPath = "/api/v2/cli/admin/call"
 )
 
-func TestGetAPIKeyGivesTheStdoutOfTheCliGate(t *testing.T) {
+func TestGetAPIKeyGivesTheCreatedKey(t *testing.T) {
 	s, c := startServer(t, map[string]reply{
-		secretKeyPath: jsonReply(http.StatusOK, `{"code":0,"stdout":"the-new-key","stderr":""}`),
+		keysPath: jsonReply(http.StatusCreated, `{"key":"the-new-key"}`),
 	})
 
 	key, err := NewAuth(c).GetAPIKey(nil)
 
 	require.NoError(t, err)
 	assert.Equal(t, "the-new-key", key)
-	checkCliGateRequest(t, s, secretKeyPath, cliGateCall{
-		Params: []string{"--create", "-description", "PleskApp API key"},
-		Env:    map[string]string{},
-	})
+	r := s.onlyRequest(t)
+	assert.Equal(t, http.MethodPost, r.Method)
+	assert.Equal(t, keysPath, r.Path)
+	assert.JSONEq(t, `{"ip":"","login":"admin","description":"PleskApp API key"}`, string(r.Body))
 }
 
 func TestGetAPIKeyErrors(t *testing.T) {
-	checkErrors(t, secretKeyPath, func(c *resty.Client) error {
+	t.Run("HTTP 403", func(t *testing.T) {
+		_, c := startServer(t, map[string]reply{keysPath: readReply(t, "forbidden.json")})
 		_, err := NewAuth(c).GetAPIKey(nil)
-		return err
-	}, errorCases{
-		needReauth:    false,
-		statusError:   locales.L.Get("api.errors.failed.request", errorReplyError.Code, errorReplyError.Message, errorReplyError.Errors),
-		cliGateFailed: locales.L.Get("api.errors.auth.failed", cliGateFailure.Stderr),
+		assert.Equal(t, authError{server: c.BaseURL, needReauth: false}, err)
+	})
+	t.Run("another error status", func(t *testing.T) {
+		_, c := startServer(t, map[string]reply{keysPath: valueReply(t, http.StatusBadRequest, errorReplyError)})
+		_, err := NewAuth(c).GetAPIKey(nil)
+		assert.EqualError(t, err, locales.L.Get("api.errors.auth.cli.failed", errorReplyError.Code, errorReplyError.Message))
 	})
 }
 
